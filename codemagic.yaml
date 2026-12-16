@@ -1,0 +1,47 @@
+# Builds an unsigned Stash.ipa on Codemagic's Mac minis (free: 500 min/month).
+# Sideloadly signs it with your Apple ID when you install it.
+workflows:
+  stash-ios:
+    name: Stash iOS (unsigned .ipa)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    triggering:
+      events:
+        - push
+    scripts:
+      - name: Install XcodeGen
+        script: brew install xcodegen
+
+      - name: Generate Xcode project
+        script: xcodegen generate
+
+      - name: Build (unsigned)
+        script: |
+          set -o pipefail
+          xcodebuild \
+            -project Stash.xcodeproj \
+            -target Stash \
+            -configuration Release \
+            -sdk iphoneos \
+            SYMROOT="$CM_BUILD_DIR/build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee "$CM_BUILD_DIR/build.log" | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          # Show every compiler error in one place, then fail unless the build really finished.
+          # (Xcode makes an empty Stash.app even when compiling fails, so check for the program itself.)
+          grep -E "error:" "$CM_BUILD_DIR/build.log" | sort -u | head -100 || true
+          grep -q "BUILD SUCCEEDED" "$CM_BUILD_DIR/build.log"
+          test -f "$CM_BUILD_DIR/build/Release-iphoneos/Stash.app/Stash"
+
+      - name: Package .ipa
+        script: |
+          mkdir -p Payload
+          cp -R "$CM_BUILD_DIR/build/Release-iphoneos/Stash.app" Payload/
+          zip -qr Stash.ipa Payload
+
+    artifacts:
+      - Stash.ipa
+      - build.log

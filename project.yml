@@ -1,0 +1,37 @@
+name: Stash
+options:
+  bundleIdPrefix: app.stashfm
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "0.3.1"
+    CURRENT_PROJECT_VERSION: "4"
+    DEVELOPMENT_TEAM: ""            # set your team in Xcode (Signing & Capabilities)
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Stash:
+    type: application
+    platform: iOS
+    sources:
+      - path: Stash
+    info:
+      path: Stash/Info.plist
+      properties:
+        CFBundleDisplayName: Stash
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio, fetch]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoadsForMedia: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.stashfm.ios
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ENABLE_PREVIEWS: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
