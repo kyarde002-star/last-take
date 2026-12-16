@@ -1,0 +1,56 @@
+# Builds an unsigned Stash.ipa on GitHub's macOS runners — no Mac needed.
+# Sideloadly signs it with your Apple ID when you install it.
+name: Build iOS app
+
+on:
+  workflow_dispatch:   # run it by hand from the Actions tab
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Stash.xcodeproj \
+            -target Stash \
+            -configuration Release \
+            -sdk iphoneos \
+            SYMROOT="$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          # Every compiler error in one list, then fail if there's no app.
+          grep -E "error:" build.log | sort -u | head -100 || true
+          grep -q "BUILD SUCCEEDED" build.log
+          test -f build/Release-iphoneos/Stash.app/Stash
+
+      - name: Package .ipa
+        run: |
+          mkdir Payload
+          cp -R build/Release-iphoneos/Stash.app Payload/
+          zip -qr Stash.ipa Payload
+
+      - name: Upload Stash.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Stash-ipa
+          path: Stash.ipa
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
